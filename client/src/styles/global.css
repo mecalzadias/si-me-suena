@@ -588,6 +588,67 @@ body {
   font-weight: 600;
 }
 
+/* ── LAN Info ── */
+
+.lan-info {
+  text-align: center;
+}
+
+.lan-toggle {
+  font-size: 0.85rem;
+}
+
+.lan-details {
+  margin-top: 0.75rem;
+  animation: fadeIn 0.3s ease;
+}
+
+.qr-code {
+  width: 180px;
+  height: 180px;
+  border-radius: var(--radius);
+}
+
+.lan-url {
+  font-family: monospace;
+  color: var(--accent);
+  font-size: 0.9rem;
+  margin-top: 0.5rem;
+}
+
+.lan-hint {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* ── Confetti ── */
+
+.confetti-container {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 101;
+  overflow: hidden;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -10px;
+  border-radius: 2px;
+  animation: confettiFall linear forwards;
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100vh) rotate(720deg);
+    opacity: 0;
+  }
+}
+
 /* ── Responsive ── */
 
 @media (max-width: 768px) {

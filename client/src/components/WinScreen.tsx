@@ -1,4 +1,5 @@
 import type { Player } from 'shared/types';
+import Confetti from './Confetti';
 
 interface WinScreenProps {
   winnerNickname: string;
@@ -21,6 +22,7 @@ export default function WinScreen({
 
   return (
     <div className="win-overlay">
+      <Confetti />
       <div className="win-content">
         <h1 className="win-title">We Have a Winner!</h1>
         <h2 className="win-name">{winnerNickname}</h2>

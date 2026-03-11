@@ -11,6 +11,7 @@ import type {
   ServerToClientEvents,
 } from '../../shared/types.js';
 import os from 'os';
+import QRCode from 'qrcode';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = parseInt(process.env.PORT || '3001', 10);
@@ -25,6 +26,22 @@ app.use(express.static(clientDist));
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
+});
+
+// LAN info endpoint — returns network URL + QR code data URL
+app.get('/api/lan-info', async (_req, res) => {
+  const localIP = getLocalIP();
+  const url = localIP ? `http://${localIP}:${PORT}` : `http://localhost:${PORT}`;
+  try {
+    const qrDataUrl = await QRCode.toDataURL(url, {
+      width: 256,
+      margin: 1,
+      color: { dark: '#4ecdc4', light: '#1a1a2e' },
+    });
+    res.json({ url, qrDataUrl });
+  } catch {
+    res.json({ url, qrDataUrl: null });
+  }
 });
 
 // SPA fallback
