@@ -1,5 +1,6 @@
 import { useGame } from '../context/GameContext';
 import { useSpotifyAuth } from '../hooks/useSpotifyAuth';
+import LanInfo from '../components/LanInfo';
 
 export default function Lobby() {
   const { state, actions } = useGame();
@@ -32,7 +33,13 @@ export default function Lobby() {
       </div>
 
       {isHost && !state.spotifyReady && (
-        <button className="btn btn-spotify" onClick={spotifyLogin}>
+        <button
+          className="btn btn-spotify"
+          onClick={() => {
+            const me = snapshot.players.find((p) => p.id === state.myId);
+            spotifyLogin(me?.nickname || 'Host', snapshot.code);
+          }}
+        >
           Connect Spotify
         </button>
       )}
@@ -62,6 +69,8 @@ export default function Lobby() {
       {!isHost && state.spotifyReady && (
         <p className="waiting-text">Waiting for host to start the game...</p>
       )}
+
+      {isHost && <LanInfo />}
 
       <button className="btn btn-ghost" onClick={actions.leaveRoom}>
         Leave Room

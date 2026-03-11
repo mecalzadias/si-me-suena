@@ -3,7 +3,6 @@ import type {
   ClientToServerEvents,
   ServerToClientEvents,
   Decade,
-  ALL_DECADES,
 } from '../../shared/types.js';
 import {
   createRoom,
@@ -18,6 +17,7 @@ import {
   pickRandomTrack,
   playTrack,
   pausePlayback,
+  getPlaybackState,
 } from './spotify.js';
 import { checkAnswer } from './fuzzyMatch.js';
 import { startTurnTimer, clearTurnTimer } from './timer.js';
@@ -80,7 +80,7 @@ export function registerSocketHandlers(io: TypedIO): void {
 
     // ── Game Flow ──
 
-    socket.on('game:start', () => {
+    socket.on('game:start', async () => {
       const room = getRoomBySocket(socket.id);
       if (!room) return;
       if (room.hostSocketId !== socket.id) return;
@@ -96,8 +96,27 @@ export function registerSocketHandlers(io: TypedIO): void {
         return;
       }
 
-      // Set up turn order
-      room.turnOrder = [...room.players.keys()];
+      // Check Spotify device is active before starting
+      try {
+        const state = await getPlaybackState(room.spotifyAccessToken!);
+        if (!state.active) {
+          socket.emit('room:error', {
+            message:
+              'No active Spotify device found. Open Spotify on your device and play/pause a song first.',
+          });
+          return;
+        }
+      } catch {
+        socket.emit('room:error', {
+          message: 'Could not verify Spotify connection. Try reconnecting.',
+        });
+        return;
+      }
+
+      // Set up turn order (shuffle for fairness)
+      room.turnOrder = [...room.players.keys()].sort(
+        () => Math.random() - 0.5
+      );
       room.turnIndex = 0;
       room.phase = 'spinning';
 

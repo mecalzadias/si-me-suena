@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import { useGame } from '../context/GameContext';
 
 const CLIENT_ID = import.meta.env.VITE_SPOTIFY_CLIENT_ID || '';
@@ -24,6 +24,7 @@ async function generateCodeChallenge(verifier: string): Promise<string> {
 
 export function useSpotifyAuth() {
   const { actions } = useGame();
+  const exchangedRef = useRef(false);
 
   // Check for callback on mount
   useEffect(() => {
@@ -31,38 +32,64 @@ export function useSpotifyAuth() {
     const code = params.get('code');
     const verifier = sessionStorage.getItem('spotify_code_verifier');
 
-    if (code && verifier) {
+    if (code && verifier && !exchangedRef.current) {
+      exchangedRef.current = true;
+
+      // Clean up URL immediately
+      window.history.replaceState({}, '', '/');
+
+      // Restore room session: rejoin the room we were in
+      const savedState = sessionStorage.getItem('spotify_return_state');
+      if (savedState) {
+        try {
+          const { nickname, roomCode } = JSON.parse(savedState);
+          if (nickname && roomCode) {
+            // Small delay to let socket connect first
+            setTimeout(() => {
+              actions.createRoom(nickname);
+            }, 500);
+          }
+        } catch {}
+        sessionStorage.removeItem('spotify_return_state');
+      }
+
       exchangeToken(code, verifier);
-      // Clean up URL
-      window.history.replaceState({}, '', window.location.pathname);
       sessionStorage.removeItem('spotify_code_verifier');
     }
   }, []);
 
-  const login = useCallback(async () => {
-    const verifier = generateRandomString(128);
-    const challenge = await generateCodeChallenge(verifier);
+  const login = useCallback(
+    async (nickname: string, roomCode: string) => {
+      if (!CLIENT_ID) {
+        console.error(
+          'VITE_SPOTIFY_CLIENT_ID not set. Add it to your .env file.'
+        );
+        return;
+      }
 
-    // Store verifier and current room state for after redirect
-    sessionStorage.setItem('spotify_code_verifier', verifier);
-    sessionStorage.setItem(
-      'spotify_return_state',
-      JSON.stringify({
-        roomCode: window.location.hash,
-      })
-    );
+      const verifier = generateRandomString(128);
+      const challenge = await generateCodeChallenge(verifier);
 
-    const params = new URLSearchParams({
-      client_id: CLIENT_ID,
-      response_type: 'code',
-      redirect_uri: REDIRECT_URI,
-      scope: SCOPES,
-      code_challenge_method: 'S256',
-      code_challenge: challenge,
-    });
+      // Save state so we can restore after redirect
+      sessionStorage.setItem('spotify_code_verifier', verifier);
+      sessionStorage.setItem(
+        'spotify_return_state',
+        JSON.stringify({ nickname, roomCode })
+      );
 
-    window.location.href = `https://accounts.spotify.com/authorize?${params}`;
-  }, []);
+      const params = new URLSearchParams({
+        client_id: CLIENT_ID,
+        response_type: 'code',
+        redirect_uri: REDIRECT_URI,
+        scope: SCOPES,
+        code_challenge_method: 'S256',
+        code_challenge: challenge,
+      });
+
+      window.location.href = `https://accounts.spotify.com/authorize?${params}`;
+    },
+    []
+  );
 
   async function exchangeToken(code: string, verifier: string) {
     try {
@@ -80,7 +107,13 @@ export function useSpotifyAuth() {
 
       const data = await res.json();
       if (data.access_token) {
-        actions.sendSpotifyToken(data.access_token);
+        // Wait for socket to be connected and room to be rejoined
+        const waitForRoom = () => {
+          setTimeout(() => {
+            actions.sendSpotifyToken(data.access_token);
+          }, 1500);
+        };
+        waitForRoom();
       } else {
         console.error('Spotify token exchange failed:', data);
       }
